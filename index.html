@@ -28,6 +28,18 @@
   }
   .hello { color: var(--muted); margin: 0; }
   h1 { font: 600 clamp(40px, 13vw, 72px)/1.05 var(--display); margin: 6px 0 0; text-wrap: balance; }
+  /* each letter is gold, bobs a few pixels, and catches a glint that travels along the line */
+  h1 .word { display: inline-block; white-space: nowrap; }
+  h1 .letter {
+    display: inline-block; color: var(--gold);
+    background: linear-gradient(100deg, #b8862e 0%, #ffc460 30%, #fff3cf 50%, #ffc460 70%, #b8862e 100%) 0 0 / 300% 100%;
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    animation: bob 3.2s ease-in-out infinite, glint 4.8s linear infinite;
+    animation-delay: calc(var(--i) * -0.22s), calc(var(--i) * -0.16s);
+  }
+  @keyframes bob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-5px) rotate(1.5deg); } }
+  @keyframes glint { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+  @media (prefers-reduced-motion: reduce) { h1 .letter { animation: none; background-position: 50% 0; } }
   .countdown { background: var(--panel); border-radius: 14px; padding: 14px 22px; display: flex; flex-direction: column; gap: 2px; }
   .countdown span { color: var(--muted); font-size: 13px; }
   .countdown strong { font: 600 28px/1.2 var(--mono); font-variant-numeric: tabular-nums; }
@@ -51,7 +63,7 @@
   window.FIREWORK_GLYPH = 1.25;   // keeps the characters readable at that size
   window.FIREWORK_WATER = 0.22;   // bottom share of the screen that is water
 </script>
-<script src="firework.js"></script>
+<script src="firework.js?v=6"></script>
 <script>
 'use strict';
 const tg = window.Telegram && window.Telegram.WebApp;
@@ -66,6 +78,24 @@ function launch(x, y) {
   const top = window.innerHeight * 0.16, low = window.innerHeight * 0.46;
   Firework.launch({ x, y: y === undefined ? undefined : Math.min(low, Math.max(top, y)), dim: 0, onBurst: buzz });
 }
+
+// the headline is split into letters so each one can move on its own
+function setHeadline(text) {
+  const h = $('headline');
+  if (h.getAttribute('aria-label') === text) return;
+  h.setAttribute('aria-label', text); h.textContent = '';
+  let i = 0;
+  text.split(' ').forEach((word, w) => {
+    if (w) h.append(' ');
+    const group = document.createElement('span'); group.className = 'word'; group.setAttribute('aria-hidden', 'true');
+    for (const ch of word) {
+      const letter = document.createElement('span'); letter.className = 'letter'; letter.textContent = ch;
+      letter.style.setProperty('--i', i++); group.append(letter);
+    }
+    h.append(group);
+  });
+}
+setHeadline('Happy New Year');
 
 // taps on the page launch a shell where the finger landed
 document.addEventListener('pointerdown', e => launch(e.clientX, e.clientY));
@@ -85,7 +115,7 @@ function finale() { [0, 700, 1500].forEach((d, i) => setTimeout(() => launch(win
 function tick() {
   const now = new Date(), left = Math.ceil((midnight - now) / 1000);
   if (now.getMonth() === 0 && now.getDate() === 1 || left <= 0) {
-    $('headline').textContent = 'Happy ' + now.getFullYear();
+    setHeadline('Happy ' + now.getFullYear());
     $('countdown').hidden = true;
     if (left <= 0 && left > -2) finale();
     if (left <= 0) return;                         // crossed midnight: stop counting

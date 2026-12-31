@@ -108,7 +108,8 @@
   let horizon = 0, rippleTick = -1;
   let S = 1, K = 1, DPR = 1, CW = 12, CH = 18, OX = 0, OY = 0;   // scale, current shell's own scale, glyph cell, current shell origin
   const shows = [];
-  let seed = (Date.now() & 0xffff) + 1, launched = 0;   // each launch takes the next kind of shell
+  let seed = (Date.now() & 0xffff) + 1;
+  let launched = 1 + Math.floor(Math.random() * 4);   // each launch takes the next kind of shell; start on a coloured one
 
   function mount() {
     if (mounted) return; mounted = true;
@@ -183,15 +184,16 @@
     ctxW.setTransform(1, 0, 0, 1, 0, 0);
     ctxW.globalCompositeOperation = 'source-over'; ctxW.globalAlpha = 1;
     ctxW.clearRect(0, 0, w, h);
-    ctxW.fillStyle = 'rgba(72, 92, 132, 0.5)'; ctxW.fillRect(0, 0, w, h);
     ctxW.globalCompositeOperation = 'lighter';
     ctxW.setTransform(1, 0, 0, -1, 0, h);                                  // flip: the horizon stays at the top edge
     const a = haloA.height * horizon / scene.height, b = haloB.height * horizon / scene.height;
     ctxW.globalAlpha = 1;
     // sparse glyphs average out dim, so the mirrored light is stacked several times to read as a glow
     for (let i = 0; i < 2; i++) ctxW.drawImage(haloA, 0, 0, haloA.width, a, 0, 0, w, h);
-    for (let i = 0; i < 6; i++) ctxW.drawImage(haloB, 0, 0, haloB.width, b, 0, 0, w, h);
+    for (let i = 0; i < 5; i++) ctxW.drawImage(haloB, 0, 0, haloB.width, b, 0, 0, w, h);
     ctxW.setTransform(1, 0, 0, 1, 0, 0);
+    out.globalAlpha = 0.55; out.drawImage(water, 0, horizon);              // a soft sheen under the ripples
+    ctxW.fillStyle = 'rgba(72, 92, 132, 0.42)'; ctxW.fillRect(0, 0, w, h);  // the water's own faint night tint
     ctxW.globalCompositeOperation = 'destination-in'; ctxW.globalAlpha = 1;
     ctxW.drawImage(ripples, 0, 0);
     out.globalAlpha = 1; out.drawImage(water, 0, horizon);
@@ -244,7 +246,8 @@
           put(stroke(px - x, py - y), x, y, show.row !== null ? show.row : heatRow(heat - k * 0.03), fade * (1 - k / 14) * 0.85);
           lx = x; ly = y;
         }
-        put(s.head, px, py, heatRow(1), fade * (0.75 + 0.25 * hash(i, Math.floor(age * 6))));
+        // coloured shells keep their colour at the tip, with every third star left white-hot for sparkle
+        put(s.head, px, py, show.row !== null && i % 3 ? show.row : heatRow(1), fade * (0.75 + 0.25 * hash(i, Math.floor(age * 6))));
       }
       if (s.splits) drawCrackle(starAt(s, s.life), age - s.life, i, 12, 30);
     });
