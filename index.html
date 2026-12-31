@@ -8,13 +8,11 @@
 <style>
   :root {
     /* Telegram's theme colours when inside Telegram, quiet defaults in a browser.
-       Layout: one centred greeting, countdown below it, action pinned to the bottom. */
+       Layout: one centred greeting, countdown below it, a one-line hint under that. */
     --bg: var(--tg-theme-bg-color, #ffffff);
     --panel: var(--tg-theme-secondary-bg-color, #f1f2f5);
     --text: var(--tg-theme-text-color, #14161b);
     --muted: var(--tg-theme-hint-color, #7b8190);
-    --accent: var(--tg-theme-button-color, #c9861a);
-    --on-accent: var(--tg-theme-button-text-color, #ffffff);
     --display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
     --body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -36,11 +34,6 @@
   .countdown span { color: var(--muted); font-size: 13px; }
   .countdown strong { font: 600 28px/1.2 var(--mono); font-variant-numeric: tabular-nums; }
   .hint { color: var(--muted); font-size: 14px; margin: 0; }
-  button {
-    font: 600 16px var(--body); color: var(--on-accent); background: var(--accent);
-    border: 0; border-radius: 12px; padding: 14px 28px; cursor: pointer;
-  }
-  button:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -53,8 +46,7 @@
     <span id="countdown-label">The new year arrives in</span>
     <strong id="clock">00:00:00</strong>
   </div>
-  <p class="hint">Tap anywhere to light one up</p>
-  <button id="launch" type="button">Launch firework</button>
+  <p class="hint">Press anywhere to play the ASCII firework</p>
 
 <script src="firework.js"></script>
 <script>
@@ -73,17 +65,12 @@ function launch(x, y) {
 }
 
 // taps on the page launch a shell where the finger landed
-document.addEventListener('pointerdown', e => { if (!e.target.closest('button')) launch(e.clientX, e.clientY); });
-$('launch').addEventListener('click', () => launch());
+document.addEventListener('pointerdown', e => launch(e.clientX, e.clientY));
 
 if (inTelegram) {
   tg.ready(); tg.expand();
   const name = tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.first_name;
   if (name) $('hello').textContent = 'A firework for you, ' + name;
-  try {                                             // use Telegram's own bottom button in place of ours
-    tg.MainButton.setText('Launch firework'); tg.MainButton.onClick(() => launch()); tg.MainButton.show();
-    $('launch').hidden = true;
-  } catch (e) {}
 }
 
 // countdown to the next 1 January, in the viewer's own time zone
