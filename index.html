@@ -21,13 +21,15 @@
   }
   html, body { height: 100%; margin: 0; }
   body {
-    background: var(--bg); color: var(--text); font: 16px/1.5 var(--body);
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px;
-    padding: 24px 20px 34vh; box-sizing: border-box;   /* the bottom third is skyline and water */
+    /* deep night overhead, a faint warm city haze down at the horizon */
+    background: linear-gradient(180deg, #020309 0%, #05070f 45%, #0b0d1c 66%, #17142a 78%, #05060a 79%) var(--bg);
+    color: var(--text); font: 16px/1.5 var(--body);
+    display: flex; flex-direction: column; align-items: center; gap: 14px;
+    padding: max(7vh, 28px) 20px 37vh; box-sizing: border-box;   /* greeting up top, clear sky in the middle, city and water below */
     text-align: center; -webkit-tap-highlight-color: transparent; user-select: none;
   }
   .hello { color: var(--muted); margin: 0; }
-  h1 { font: 600 clamp(40px, 13vw, 72px)/1.05 var(--display); margin: 6px 0 0; text-wrap: balance; }
+  h1 { font: 600 clamp(28px, 9.6vw, 60px)/1.1 var(--display); margin: 2px 0 0; letter-spacing: 0.01em; }
   /* each letter is gold, bobs a few pixels, and catches a glint that travels along the line */
   h1 .word { display: inline-block; white-space: nowrap; }
   h1 .letter {
@@ -40,10 +42,10 @@
   @keyframes bob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-5px) rotate(1.5deg); } }
   @keyframes glint { from { background-position: 100% 0; } to { background-position: -50% 0; } }
   @media (prefers-reduced-motion: reduce) { h1 .letter { animation: none; background-position: 50% 0; } }
-  .countdown { background: var(--panel); border-radius: 14px; padding: 14px 22px; display: flex; flex-direction: column; gap: 2px; }
+  .countdown { display: flex; align-items: baseline; gap: 10px; }
   .countdown span { color: var(--muted); font-size: 13px; }
-  .countdown strong { font: 600 28px/1.2 var(--mono); font-variant-numeric: tabular-nums; }
-  .hint { color: var(--muted); font-size: 14px; margin: 0; }
+  .countdown strong { font: 600 17px/1.2 var(--mono); font-variant-numeric: tabular-nums; color: var(--text); }
+  .hint { color: var(--muted); font-size: 13px; margin: 0; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -64,7 +66,7 @@
   window.FIREWORK_WATER = 0.22;   // bottom share of the screen that is water
   window.FIREWORK_SKYLINE = true; // an ASCII Singapore skyline along the waterline
 </script>
-<script src="firework.js?v=7"></script>
+<script src="firework.js?v=8"></script>
 <script>
 'use strict';
 const tg = window.Telegram && window.Telegram.WebApp;
@@ -76,7 +78,7 @@ function buzz() {                                   // a thump in the hand when 
 }
 function launch(x, y) {
   // keep the burst in the upper part of the screen so the willow has room to fall
-  const top = window.innerHeight * 0.16, low = window.innerHeight * 0.46;
+  const top = window.innerHeight * 0.24, low = window.innerHeight * 0.5;
   Firework.launch({ x, y: y === undefined ? undefined : Math.min(low, Math.max(top, y)), dim: 0, onBurst: buzz });
 }
 

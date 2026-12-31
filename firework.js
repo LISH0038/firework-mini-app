@@ -139,6 +139,7 @@
     horizon = Math.round(h * (1 - WATER));
     ripples.width = water.width = w; ripples.height = water.height = Math.max(1, h - horizon); rippleTick = -1;
     if (SKYLINE) buildCity(w);
+    if (WATER) buildStars(w);
     CW = Math.ceil(12 * S * GLYPH) + 4; CH = Math.ceil(18 * S * GLYPH) + 4;
     atlas.width = CW * GLYPHS.length; atlas.height = CH * PALETTE.length;
     const a = atlas.getContext('2d');
@@ -168,60 +169,122 @@
   }
 
   // ---------- skyline ----------
-  // A loose sketch of Marina Bay on a character grid: the Flyer, the Supertrees,
-  // the three towers and deck of Marina Bay Sands, and the business district.
+  // Marina Bay on a fine character grid: the Flyer, the Supertrees, the ArtScience lotus,
+  // Marina Bay Sands and the business district, in front of a dimmer row of far towers.
   // Each cell is { c: column, r: rows above the shore, g: glyph, row: colour, a: alpha, tw: twinkles }.
+  const CITY_GLYPH = 0.78;        // city glyphs are drawn smaller than firework glyphs, for more detail
   function buildCity(w) {
-    cityCol = (CW - 4) * 0.82; cityRow = (CH - 4) * 0.6;
-    const cols = Math.ceil(w / cityCol), r = rng(65), cells = [];
-    const add = (c, rw, g, row, a, tw) => { if (c >= 0 && c < cols) cells.push({ c, r: rw, g, row, a, tw: !!tw }); };
-    const tower = (c0, wid, hgt) => {
-      for (let k = 1; k <= hgt; k++) {
-        add(c0, k, '|', STEEL, 0.5); add(c0 + wid - 1, k, '|', STEEL, 0.5);
-        for (let c = c0 + 1; c < c0 + wid - 1; c++) if (r() < 0.6) add(c, k, r() < 0.5 ? ':' : '.', r() < 0.5 ? LAMP : STEEL, 0.55, true);
+    cityCol = (CW - 4) * 0.82 * CITY_GLYPH; cityRow = (CH - 4) * 0.6 * CITY_GLYPH;
+    const cols = Math.ceil(w / cityCol), u = cols / 120, r = rng(65), cells = [];
+    const W = n => Math.max(2, Math.round(n * u));
+    const add = (c, rw, g, row, a, tw) => { if (c >= 0 && c < cols && rw >= 0) cells.push({ c, r: rw, g, row, a, tw: !!tw }); };
+    const aspect = cityRow / cityCol;                       // rows are taller than columns are wide
+    // a lit tower: edges, a roof line and window lights
+    const tower = (c0, wid, hgt, lit, k) => {
+      for (let y = 1; y <= hgt; y++) {
+        add(c0, y, '|', STEEL, 0.5 * k); add(c0 + wid - 1, y, '|', STEEL, 0.5 * k);
+        for (let c = c0 + 1; c < c0 + wid - 1; c++) if (r() < lit) add(c, y, r() < 0.5 ? ':' : '.', r() < 0.55 ? LAMP : STEEL, (0.35 + r() * 0.35) * k, r() < 0.25);
       }
-      for (let c = c0; c < c0 + wid; c++) add(c, hgt + 1, '-', STEEL, 0.5);
+      for (let c = c0; c < c0 + wid; c++) add(c, hgt + 1, '-', STEEL, 0.5 * k);
     };
-    // the shore: a lit promenade with a lamp every few columns
-    for (let c = 0; c < cols; c++) { const lamp = c % 7 === 3; add(c, 0, lamp ? '+' : '=', lamp ? LAMP : STEEL, lamp ? 0.95 : 0.6, lamp); }
-    // low buildings along the whole bay
-    for (let c = 0; c < cols; c++) { const h = 1 + Math.floor(r() * 2.4); for (let k = 1; k <= h; k++) if (r() < 0.7) add(c, k, r() < 0.5 ? ':' : '.', r() < 0.35 ? LAMP : STEEL, 0.4, true); }
-    // Singapore Flyer
-    const fc = Math.round(cols * 0.14), fr = 5.2, fy = 7;
-    for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; add(fc + Math.round(Math.cos(a) * fr * cityRow / cityCol), Math.round(fy + Math.sin(a) * fr), 'o', HUE0 + 4, 0.7, i % 3 === 0); }
-    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; add(fc + Math.round(Math.cos(a) * fr * 0.5 * cityRow / cityCol), Math.round(fy + Math.sin(a) * fr * 0.5), '.', STEEL, 0.4); }
-    add(fc, fy, '+', 0, 0.8);
-    for (let k = 1; k <= 3; k++) { add(fc - 4 + k, k, '/', STEEL, 0.5); add(fc + 4 - k, k, '\\', STEEL, 0.5); }
-    // Supertrees
-    [[0.28, 3], [0.315, 5], [0.35, 4]].forEach(([x, h]) => {
+
+    // far towers: dim outlines, kept low behind the landmarks so those stay readable
+    for (let c = 0; c < cols;) {
+      const x = c / cols, wid = W(3 + r() * 4);
+      const cap = x > 0.07 && x < 0.25 ? 5 : x > 0.36 && x < 0.67 ? 6 : x > 0.67 ? 24 : 12;
+      tower(c, wid, Math.round(4 + r() * cap), 0.28, 0.42);
+      c += wid + (r() < 0.5 ? 1 : 0);
+    }
+
+    // Singapore Flyer: rim, capsules, spokes and legs
+    const fc = Math.round(cols * 0.15), fr = 9, fy = fr + 3;
+    for (let i = 0; i < 64; i++) {
+      const a = i / 64 * Math.PI * 2;
+      add(fc + Math.round(Math.cos(a) * fr * aspect), Math.round(fy + Math.sin(a) * fr), 'o', HUE0 + 4, i % 4 ? 0.6 : 1, i % 4 === 0);
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2;
+      for (const f of [0.3, 0.55, 0.8]) add(fc + Math.round(Math.cos(a) * fr * f * aspect), Math.round(fy + Math.sin(a) * fr * f), '.', STEEL, 0.4);
+    }
+    add(fc, fy, '+', 0, 0.9);
+    for (let y = 1; y < fy; y++) { const off = Math.round((1 - y / fy) * 5 * u) + 1; add(fc - off, y, '/', STEEL, 0.55); add(fc + off, y, '\\', STEEL, 0.55); }
+
+    // Supertrees: a trunk that flares into a lit canopy
+    [[0.255, 7], [0.29, 10], [0.322, 8], [0.35, 6]].forEach(([x, h]) => {
       const c = Math.round(cols * x);
-      for (let k = 1; k <= h; k++) add(c, k, '|', HUE0 + 2, 0.55);
-      add(c - 1, h + 1, '\\', HUE0 + 2, 0.75); add(c, h + 1, '*', HUE0 + 1, 0.9, true); add(c + 1, h + 1, '/', HUE0 + 2, 0.75);
+      for (let y = 1; y <= h; y++) add(c, y, '|', HUE0 + 2, 0.6);
+      add(c - 1, h + 1, '\\', HUE0 + 2, 0.8); add(c, h + 1, '|', HUE0 + 2, 0.8); add(c + 1, h + 1, '/', HUE0 + 2, 0.8);
+      add(c - 2, h + 2, '\\', HUE0 + 2, 0.8); add(c + 2, h + 2, '/', HUE0 + 2, 0.8);
+      add(c - 1, h + 2, '.', HUE0 + 1, 0.9, true); add(c, h + 2, '*', HUE0 + 1, 1, true); add(c + 1, h + 2, '.', HUE0 + 1, 0.9, true);
     });
-    // Marina Bay Sands: three towers under one long deck that overhangs on the right
-    const wide = cols > 80, tw = wide ? 4 : 3, gap = wide ? 3 : 2, th = 9, m0 = Math.round(cols * 0.42);
-    for (let i = 0; i < 3; i++) tower(m0 + i * (tw + gap), tw, th);
-    const d0 = m0 - 1, d1 = m0 + 3 * tw + 2 * gap + (wide ? 4 : 3);
-    for (let c = d0; c <= d1; c++) add(c, th + 2, c === d0 ? '\\' : c === d1 ? '/' : '=', LAMP, 0.9);
-    for (let c = d0 + 2; c < d1 - 1; c += 3) add(c, th + 3, "'", HUE0 + 5, 0.6, true);
-    // business district, with a few towers on the far left
-    for (let c = 1; c < Math.round(cols * 0.07);) { const wid = 3 + Math.floor(r() * 2); tower(c, wid, 4 + Math.floor(r() * 5)); c += wid + 1; }
-    for (let c = Math.round(cols * 0.68); c < cols - 3;) {
-      const wid = 3 + Math.floor(r() * 3), hgt = 6 + Math.floor(r() * 8);
-      tower(c, wid, hgt);
-      if (hgt > 11) { add(c + (wid >> 1), hgt + 2, '!', STEEL, 0.6); add(c + (wid >> 1), hgt + 3, '*', HUE0, 0.95, true); }
-      c += wid + (r() < 0.4 ? 1 : 0);
+
+    // ArtScience Museum: a lotus of white petals opening upward
+    const lc = Math.round(cols * 0.395);
+    for (let p = -3; p <= 3; p++) {
+      const len = 7 - Math.abs(p);
+      for (let y = 2; y <= len; y++) add(lc + p + Math.sign(p) * Math.floor((y - 1) / 2), y, p < 0 ? '\\' : p > 0 ? '/' : '|', 0, 0.55);
+      add(lc + p + Math.sign(p) * Math.floor(len / 2), len + 1, 'o', 0, 0.8, true);
+    }
+    for (let c = lc - 3; c <= lc + 3; c++) add(c, 1, '-', 0, 0.5);
+
+    // Marina Bay Sands: three towers that flare at the foot, under a boat-shaped deck
+    const tw = W(5), gap = W(4), th = 17, m0 = Math.round(cols * 0.455);
+    for (let i = 0; i < 3; i++) {
+      const c0 = m0 + i * (tw + gap);
+      for (let y = 1; y <= th; y++) {
+        const flare = y <= 4 ? 1 : 0;
+        add(c0 - flare, y, flare ? '/' : '|', STEEL, 0.7); add(c0 + tw - 1, y, '|', STEEL, 0.7);
+        for (let c = c0 + 1 - flare; c < c0 + tw - 1; c++) add(c, y, y % 2 ? ':' : '.', LAMP, 0.3 + r() * 0.35, r() < 0.2);
+      }
+    }
+    const d0 = m0 - 2, d1 = m0 + 3 * tw + 2 * gap + W(5);
+    for (let c = d0; c <= d1; c++) add(c, th + 1, c === d0 ? '\\' : c === d1 ? '/' : '=', LAMP - 3, 1);
+    for (let c = d0 - 1; c <= d1 + 1; c++) add(c, th + 2, '-', LAMP - 2, 0.85);
+    for (let c = d0 + 1; c < d1; c += 2) add(c, th + 3, "'", HUE0 + 5, 0.55, true);
+
+    // business district: tall lit towers, some stepped, the tallest with a mast and beacon
+    for (let c = 1; c < Math.round(cols * 0.06);) { const wid = W(4 + r() * 2); tower(c, wid, Math.round(6 + r() * 6), 0.6, 1); c += wid + 1; }
+    for (let c = Math.round(cols * 0.69); c < cols - 2;) {
+      const wid = W(4 + r() * 4), hgt = Math.round(11 + r() * 16);
+      tower(c, wid, hgt, 0.62, 1);
+      let top = hgt + 1;
+      if (wid >= 4 && r() < 0.55) { const inset = wid >= 6 ? 2 : 1, extra = 2 + Math.floor(r() * 3); tower(c + inset, wid - 2 * inset, hgt + extra, 0.5, 1); top = hgt + extra + 1; }
+      if (hgt > 21) { add(c + (wid >> 1), top + 1, '!', STEEL, 0.7); add(c + (wid >> 1), top + 2, '*', HUE0, 1, true); }
+      c += wid + (r() < 0.35 ? 1 : 0);
+    }
+
+    // waterfront: low roofs and trees, then the promenade with a lamp every few columns
+    for (let c = 0; c < cols; c++) {
+      if (r() < 0.75) add(c, 1, r() < 0.3 ? "'" : r() < 0.6 ? ':' : '.', r() < 0.3 ? HUE0 + 5 : r() < 0.5 ? LAMP : STEEL, 0.5, r() < 0.2);
+      const lamp = c % 6 === 2;
+      add(c, 0, lamp ? '+' : '=', lamp ? LAMP - 3 : STEEL, lamp ? 1 : 0.7, lamp);
     }
     cityCells = cells; cityTick = -1;
-    city.width = w; city.height = Math.ceil(18 * cityRow);
+    city.width = w; city.height = Math.ceil(34 * cityRow);
   }
   function drawCity(tick) {       // redrawn about once a second so the windows twinkle slowly
     ctxC.clearRect(0, 0, city.width, city.height);
+    const dw = CW * CITY_GLYPH, dh = CH * CITY_GLYPH;
     cityCells.forEach((cell, i) => {
-      ctxC.globalAlpha = cell.a * (cell.tw ? 0.5 + 0.5 * hash(i, tick) : 1);
+      ctxC.globalAlpha = Math.min(1, cell.a * (cell.tw ? 0.45 + 0.55 * hash(i, tick) : 1));
       ctxC.drawImage(atlas, GI[cell.g] * CW, cell.row * CH, CW, CH,
-        cell.c * cityCol + cityCol / 2 - CW / 2, city.height - (cell.r + 0.5) * cityRow - CH / 2, CW, CH);
+        cell.c * cityCol + cityCol / 2 - dw / 2, city.height - (cell.r + 0.5) * cityRow - dh / 2, dw, dh);
     });
+  }
+
+  // ---------- night sky ----------
+  let skyStars = [];
+  function buildStars(w) {
+    const r = rng(11), n = Math.round(Math.min(220, w * horizon / (DPR * DPR) / 2600));
+    skyStars = [];
+    for (let i = 0; i < n; i++) skyStars.push({ x: r() * w, y: r() * r() * horizon * 0.86, g: r() < 0.1 ? '+' : '.', a: 0.12 + r() * 0.4, p: r() * 6.28 });
+  }
+  function drawStars(now) {
+    const dw = CW * 0.8, dh = CH * 0.8;
+    for (const st of skyStars) {
+      ctx.globalAlpha = st.a * (0.65 + 0.35 * Math.sin(now * 0.0011 + st.p));
+      ctx.drawImage(atlas, GI[st.g] * CW, STEEL * CH, CW, CH, st.x - dw / 2, st.y - dh / 2, dw, dh);
+    }
   }
 
   // ---------- water ----------
@@ -239,25 +302,31 @@
       }
     }
   }
-  // Light on the water: a dim night tint plus the sky mirrored and squashed, seen only through the ripples.
+  // Light on the water: the sky mirrored strip by strip. Strips near the shore stretch what stands on it
+  // into long streaks, and each strip slides sideways on two slow waves so the image wavers.
   function drawWater(now) {
     const tick = Math.floor(now / 170);
     if (tick !== rippleTick) { rippleTick = tick; drawRipples(tick); }
-    const w = water.width, h = water.height;
+    const w = water.width, h = water.height, strip = Math.max(3, Math.round(4 * DPR));
     ctxW.setTransform(1, 0, 0, 1, 0, 0);
     ctxW.globalCompositeOperation = 'source-over'; ctxW.globalAlpha = 1;
     ctxW.clearRect(0, 0, w, h);
     ctxW.globalCompositeOperation = 'lighter';
-    ctxW.setTransform(1, 0, 0, -1, 0, h);                                  // flip: the horizon stays at the top edge
-    const a = haloA.height * horizon / scene.height, b = haloB.height * horizon / scene.height;
+    const ka = haloA.height / scene.height, kb = haloB.height / scene.height;
+    for (let y = 0; y < h; y += strip) {
+      const d = y / h, d2 = Math.min(1, (y + strip) / h);
+      const top = horizon * (1 - Math.pow(d2, 1.5)), span = Math.max(1, horizon * (Math.pow(d2, 1.5) - Math.pow(d, 1.5)));
+      const slide = (Math.sin(y * 0.05 / DPR + now * 0.0016) * (1.5 + 9 * d) + Math.sin(y * 0.13 / DPR - now * 0.0023) * (1 + 4 * d)) * DPR;
+      ctxW.globalAlpha = 1;
+      ctxW.drawImage(haloA, 0, top * ka, haloA.width, Math.max(0.5, span * ka), slide, y, w, strip);
+      ctxW.drawImage(haloA, 0, top * ka, haloA.width, Math.max(0.5, span * ka), slide, y, w, strip);
+      ctxW.globalAlpha = 0.9 - 0.3 * d;
+      for (let i = 0; i < 3; i++) ctxW.drawImage(haloB, 0, top * kb, haloB.width, Math.max(0.3, span * kb), slide, y, w, strip);
+    }
+    out.globalAlpha = 0.3; out.drawImage(water, 0, horizon);               // a soft sheen under the ripples
     ctxW.globalAlpha = 1;
-    // sparse glyphs average out dim, so the mirrored light is stacked several times to read as a glow
-    for (let i = 0; i < 2; i++) ctxW.drawImage(haloA, 0, 0, haloA.width, a, 0, 0, w, h);
-    for (let i = 0; i < 5; i++) ctxW.drawImage(haloB, 0, 0, haloB.width, b, 0, 0, w, h);
-    ctxW.setTransform(1, 0, 0, 1, 0, 0);
-    out.globalAlpha = 0.55; out.drawImage(water, 0, horizon);              // a soft sheen under the ripples
-    ctxW.fillStyle = 'rgba(72, 92, 132, 0.42)'; ctxW.fillRect(0, 0, w, h);  // the water's own faint night tint
-    ctxW.globalCompositeOperation = 'destination-in'; ctxW.globalAlpha = 1;
+    ctxW.fillStyle = 'rgba(72, 92, 132, 0.4)'; ctxW.fillRect(0, 0, w, h);  // the water's own faint night tint
+    ctxW.globalCompositeOperation = 'destination-in';
     ctxW.drawImage(ripples, 0, 0);
     out.globalAlpha = 1; out.drawImage(water, 0, horizon);
   }
@@ -381,6 +450,7 @@
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
     ctx.clearRect(0, 0, scene.width, scene.height);
     ctx.globalCompositeOperation = 'lighter';
+    if (WATER) drawStars(now);
     if (SKYLINE) {                // drawn into the scene, so it glows and mirrors in the water like everything else
       const slow = Math.floor(now / 1100);
       if (slow !== cityTick) { cityTick = slow; drawCity(slow); }
@@ -418,7 +488,7 @@
     if (shows.length >= MAX_SHOWS) shows.shift();
     const show = buildShow(seed, KINDS[launched++ % KINDS.length]); seed++;
     show.x = o.x !== undefined ? o.x : window.innerWidth / 2;
-    show.y = o.y !== undefined ? o.y : window.innerHeight * 0.36;
+    show.y = o.y !== undefined ? o.y : window.innerHeight * 0.4;
     // the rocket starts just below the screen, or from the waterline when there is water
     show.climb = WATER ? Math.max(40, (horizon - show.y * DPR) / (S * show.scale)) : (window.innerHeight - show.y) * DPR / (S * show.scale) + 30;
     show.dim = o.dim !== undefined ? o.dim : 0.88;
