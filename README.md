@@ -1,9 +1,9 @@
 # Firework Mini App
 
-A Telegram Mini App with a New Year greeting screen. An ASCII firework plays above the
-screen on a transparent layer, so the app underneath stays visible and usable.
+A Telegram Mini App with a New Year greeting screen. ASCII fireworks play above the
+screen on a layer that ignores touches, so the app underneath stays usable.
 
-- `index.html` is the app screen: greeting and countdown to midnight. Pressing anywhere plays a firework.
+- `index.html` is the app screen: a night scene with a greeting, a countdown to midnight, and ASCII water that mirrors the fireworks. Tapping anywhere lights one; each tap takes the next of five shell kinds.
 - `firework.js` is the overlay. It has no dependencies and works on any page:
 
 ```html

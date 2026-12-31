@@ -7,25 +7,23 @@
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root {
-    /* Telegram's theme colours when inside Telegram, quiet defaults in a browser.
-       Layout: one centred greeting, countdown below it, a one-line hint under that. */
-    --bg: var(--tg-theme-bg-color, #ffffff);
-    --panel: var(--tg-theme-secondary-bg-color, #f1f2f5);
-    --text: var(--tg-theme-text-color, #14161b);
-    --muted: var(--tg-theme-hint-color, #7b8190);
+    /* One night scene on every theme: near-black sky, pale text, ASCII water along the bottom.
+       Layout: greeting and countdown centred in the sky, a one-line hint under them. */
+    --bg: #05060a;
+    --panel: rgba(255, 255, 255, 0.06);
+    --text: #eceef3;
+    --muted: #8d93a3;
+    --gold: #ffc460;
     --display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
     --body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: var(--tg-theme-bg-color, #12141a); --panel: var(--tg-theme-secondary-bg-color, #1c1f28);
-            --text: var(--tg-theme-text-color, #eceef3); --muted: var(--tg-theme-hint-color, #8d93a3); }
+    color-scheme: dark;
   }
   html, body { height: 100%; margin: 0; }
   body {
     background: var(--bg); color: var(--text); font: 16px/1.5 var(--body);
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px;
-    padding: 24px 20px calc(24px + env(safe-area-inset-bottom)); box-sizing: border-box;
+    padding: 24px 20px 26vh; box-sizing: border-box;   /* the bottom quarter is water */
     text-align: center; -webkit-tap-highlight-color: transparent; user-select: none;
   }
   .hello { color: var(--muted); margin: 0; }
@@ -46,8 +44,13 @@
     <span id="countdown-label">The new year arrives in</span>
     <strong id="clock">00:00:00</strong>
   </div>
-  <p class="hint">Press anywhere to play the ASCII firework</p>
+  <p class="hint">Tap anywhere to light up an ASCII firework</p>
 
+<script>
+  window.FIREWORK_SIZE = 0.7;     // burst size, 1 fills the screen width
+  window.FIREWORK_GLYPH = 1.25;   // keeps the characters readable at that size
+  window.FIREWORK_WATER = 0.22;   // bottom share of the screen that is water
+</script>
 <script src="firework.js"></script>
 <script>
 'use strict';
@@ -60,8 +63,8 @@ function buzz() {                                   // a thump in the hand when 
 }
 function launch(x, y) {
   // keep the burst in the upper part of the screen so the willow has room to fall
-  const top = window.innerHeight * 0.18, low = window.innerHeight * 0.5;
-  Firework.launch({ x, y: y === undefined ? undefined : Math.min(low, Math.max(top, y)), onBurst: buzz });
+  const top = window.innerHeight * 0.16, low = window.innerHeight * 0.46;
+  Firework.launch({ x, y: y === undefined ? undefined : Math.min(low, Math.max(top, y)), dim: 0, onBurst: buzz });
 }
 
 // taps on the page launch a shell where the finger landed
@@ -69,6 +72,7 @@ document.addEventListener('pointerdown', e => launch(e.clientX, e.clientY));
 
 if (inTelegram) {
   tg.ready(); tg.expand();
+  try { tg.setHeaderColor('#05060a'); tg.setBackgroundColor('#05060a'); } catch (e) {}   // match Telegram's frame to the night sky
   const name = tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.first_name;
   if (name) $('hello').textContent = 'A firework for you, ' + name;
 }

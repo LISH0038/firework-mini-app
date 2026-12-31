@@ -9,7 +9,11 @@
   const SPREAD = 335;           // chrysanthemum radius, in design units
   const DRAG = 2.0;             // how fast the stars slow down
   const SINK = 30;              // terminal fall speed of the willow
-  const MAX_SHOWS = 3;          // shells in the air at once
+  const MAX_SHOWS = 5;          // shells in the air at once
+  const SIZE = window.FIREWORK_SIZE || 1;      // 1 fills a phone screen; the desktop overlay uses less
+  const GLYPH = window.FIREWORK_GLYPH || 1;    // glyph size, kept legible when the burst is small
+  const OUTLINE = !!window.FIREWORK_OUTLINE;   // dark edge so glyphs survive bright windows
+  const WATER = window.FIREWORK_WATER || 0;    // share of the screen height that is water, 0 for none
 
   // ---------- deterministic randomness ----------
   function rng(seed) {
@@ -31,7 +35,7 @@
   const sink = a => SINK * (a - ease(a) / DRAG);
 
   // ---------- glyphs and colours ----------
-  const GLYPHS = "|/\\-*+xo.:!'#";
+  const GLYPHS = "|/\\-*+xo.:!'#~=";
   const GI = {}; for (let i = 0; i < GLYPHS.length; i++) GI[GLYPHS[i]] = i;
   const HEAT_STEPS = 20;
   const HEAT_STOPS = [[1, 255, 252, 240], [0.75, 255, 232, 170], [0.5, 255, 196, 96], [0.28, 244, 138, 52], [0, 140, 52, 28]];
@@ -47,37 +51,50 @@
   const HUE0 = PALETTE.length; HUES.forEach(c => PALETTE.push(c));
   const heatRow = h => Math.round((1 - clamp01(h)) * (HEAT_STEPS - 1));
 
+  // ---------- the kinds of shell ----------
+  // row: colour of the star trails (null = white-hot cooling to gold, 'any' = a random hue).
+  // tail: seconds the shell lasts after it opens.  from: when its willow branches appear.
+  const KINDS = [
+    { name: 'willow', scale: 1,    stars: 430, row: null,     sats: 9, satRow: null,     crackles: 46, willow: 300, speed: [0.55, 0.5],  from: 1.5, tail: 14.5 },
+    { name: 'rose',   scale: 1,    stars: 430, row: HUE0 + 1, sats: 9, satRow: null,     crackles: 0,  willow: 0,   speed: [0, 0],       from: 0,   tail: 4.4 },
+    { name: 'small',  scale: 0.5,  stars: 170, row: 'any',    sats: 0, satRow: null,     crackles: 0,  willow: 0,   speed: [0, 0],       from: 0,   tail: 3.8 },
+    { name: 'blue',   scale: 0.9,  stars: 380, row: HUE0 + 3, sats: 5, satRow: HUE0 + 4, crackles: 0,  willow: 0,   speed: [0, 0],       from: 0,   tail: 4.4 },
+    { name: 'crown',  scale: 0.95, stars: 0,   row: null,     sats: 6, satRow: null,     crackles: 0,  willow: 260, speed: [0.9, 0.16],  from: 0,   tail: 13 },
+    { name: 'small',  scale: 0.55, stars: 190, row: null,     sats: 0, satRow: null,     crackles: 0,  willow: 0,   speed: [0, 0],       from: 0,   tail: 3.8 },
+  ];
+
   // ---------- the cast of one shell ----------
   function onSphere(r) {
     const z = r() * 2 - 1, a = r() * Math.PI * 2, s = Math.sqrt(1 - z * z);
     return [Math.cos(a) * s, Math.sin(a) * s];
   }
-  function buildShow(seed) {
+  function buildShow(seed, kind) {
     const r = rng(seed);
     const stars = [];
-    for (let i = 0; i < 430; i++) {
+    for (let i = 0; i < kind.stars; i++) {
       const [dx, dy] = onSphere(r), inner = r() < 0.22;
       stars.push({ dx, dy, speed: inner ? 0.42 + r() * 0.3 : 0.88 + r() * 0.12, life: 1.9 + r() * 0.65,
                    head: '*x+*'[i % 4], splits: !inner && i % 5 === 0 });
     }
     const satellites = [];
-    for (let i = 0; i < 9; i++) {
-      const a = i / 9 * Math.PI * 2 + r() * 0.5, f = 0.13 + r() * 0.3, sparks = [];
+    for (let i = 0; i < kind.sats; i++) {
+      const a = i / kind.sats * Math.PI * 2 + r() * 0.5, f = 0.13 + r() * 0.3, sparks = [];
       for (let j = 0; j < 46; j++) { const [dx, dy] = onSphere(r); sparks.push({ dx, dy, glyph: 'oo*+'[j % 4] }); }
-      satellites.push({ dx: Math.cos(a) * f, dy: Math.sin(a) * f, delay: 0.45 + r() * 0.9, life: 1.9, hue: HUE0 + i % HUES.length, sparks });
+      satellites.push({ dx: Math.cos(a) * f, dy: Math.sin(a) * f, delay: 0.45 + r() * 0.9, life: 1.9, hue: kind.satRow !== null ? kind.satRow : HUE0 + (i + seed) % HUES.length, sparks });
     }
     const crackles = [];
-    for (let i = 0; i < 46; i++) {
+    for (let i = 0; i < kind.crackles; i++) {
       const a = r() * Math.PI * 2, d = Math.sqrt(r()) * 300, dirs = [];
       for (let j = 0; j < 16; j++) dirs.push(r() * Math.PI * 2);
       crackles.push({ x: Math.cos(a) * d, y: Math.sin(a) * d, at: 2.9 + r() * 2.4, dirs });
     }
     const willow = [];
-    for (let i = 0; i < 300; i++) {
+    for (let i = 0; i < kind.willow; i++) {
       const [dx, dy] = onSphere(r);
-      willow.push({ dx, dy, speed: 0.55 + r() * 0.5, life: 7 + r() * 6.5, glitter: r() < 0.4, head: '*+x'[i % 3] });
+      willow.push({ dx, dy, speed: kind.speed[0] + r() * kind.speed[1], life: 7 + r() * 6.5, glitter: r() < 0.4, head: '*+x'[i % 3] });
     }
-    return { stars, satellites, crackles, willow, sway: r() * 6.28 };
+    const row = kind.row === 'any' ? HUE0 + Math.floor(r() * HUES.length) : kind.row;
+    return { stars, satellites, crackles, willow, sway: r() * 6.28, row, scale: kind.scale, from: kind.from, length: BREAK + kind.tail };
   }
 
   // ---------- layers ----------
@@ -86,9 +103,12 @@
   const haloA = document.createElement('canvas'), ctxA = haloA.getContext('2d');
   const haloB = document.createElement('canvas'), ctxB = haloB.getContext('2d');
   const atlas = document.createElement('canvas');
-  let S = 1, DPR = 1, CW = 12, CH = 18, OX = 0, OY = 0;   // scale, glyph cell, current shell origin
+  const ripples = document.createElement('canvas'), ctxR = ripples.getContext('2d');   // which glyphs the water shows
+  const water = document.createElement('canvas'), ctxW = water.getContext('2d');       // the light those glyphs carry
+  let horizon = 0, rippleTick = -1;
+  let S = 1, K = 1, DPR = 1, CW = 12, CH = 18, OX = 0, OY = 0;   // scale, current shell's own scale, glyph cell, current shell origin
   const shows = [];
-  let seed = (Date.now() & 0xffff) + 1;
+  let seed = (Date.now() & 0xffff) + 1, launched = 0;   // each launch takes the next kind of shell
 
   function mount() {
     if (mounted) return; mounted = true;
@@ -109,15 +129,21 @@
     canvas.width = scene.width = w; canvas.height = scene.height = h;
     haloA.width = Math.ceil(w / 4); haloA.height = Math.ceil(h / 4);
     haloB.width = Math.ceil(w / 14); haloB.height = Math.ceil(h / 14);
-    S = Math.min(w, h) / 820;
-    CW = Math.ceil(12 * S) + 2; CH = Math.ceil(18 * S) + 2;
+    S = Math.min(w, h) / 820 * SIZE;
+    horizon = Math.round(h * (1 - WATER));
+    ripples.width = water.width = w; ripples.height = water.height = Math.max(1, h - horizon); rippleTick = -1;
+    CW = Math.ceil(12 * S * GLYPH) + 4; CH = Math.ceil(18 * S * GLYPH) + 4;
     atlas.width = CW * GLYPHS.length; atlas.height = CH * PALETTE.length;
     const a = atlas.getContext('2d');
-    a.font = `600 ${13 * S}px ui-monospace, "SF Mono", Menlo, Consolas, monospace`;
+    a.font = `600 ${13 * S * GLYPH}px ui-monospace, "SF Mono", Menlo, Consolas, monospace`;
     a.textAlign = 'center'; a.textBaseline = 'middle';
+    a.lineJoin = 'round'; a.lineWidth = 2.2 * S * GLYPH; a.strokeStyle = 'rgba(0,0,0,0.5)';
     PALETTE.forEach((c, row) => {
       a.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
-      for (let g = 0; g < GLYPHS.length; g++) a.fillText(GLYPHS[g], g * CW + CW / 2, row * CH + CH / 2);
+      for (let g = 0; g < GLYPHS.length; g++) {
+        if (OUTLINE) a.strokeText(GLYPHS[g], g * CW + CW / 2, row * CH + CH / 2);
+        a.fillText(GLYPHS[g], g * CW + CW / 2, row * CH + CH / 2);
+      }
     });
   }
 
@@ -125,13 +151,50 @@
   function put(glyph, x, y, row, alpha) {
     if (alpha < 0.03) return;
     ctx.globalAlpha = alpha > 1 ? 1 : alpha;
-    ctx.drawImage(atlas, GI[glyph] * CW, row * CH, CW, CH, x * S + OX - CW / 2, y * S + OY - CH / 2, CW, CH);
+    ctx.drawImage(atlas, GI[glyph] * CW, row * CH, CW, CH, x * S * K + OX - CW / 2, y * S * K + OY - CH / 2, CW, CH);
   }
   function stroke(dx, dy) {
     const len = Math.hypot(dx, dy) || 1, c = Math.abs(dx) / len;
     if (c > 0.92) return '-';
     if (c < 0.38) return '|';
     return dx * dy > 0 ? '\\' : '/';
+  }
+
+  // ---------- water ----------
+  // The surface is rows of dashes and tildes that reshuffle a few times a second.
+  function drawRipples(tick) {
+    ctxR.clearRect(0, 0, ripples.width, ripples.height);
+    const colW = (CW - 4) * 0.82, rowH = (CH - 4) * 0.4, rows = Math.ceil(ripples.height / rowH), cols = Math.ceil(ripples.width / colW) + 1;
+    for (let r = 0; r < rows; r++) {
+      const shift = hash(r, 5) * colW, near = 0.55 + 0.45 * r / rows;      // rows closer to the viewer are a little brighter
+      for (let c = 0; c < cols; c++) {
+        const h = hash(c * 131 + r, tick + r * 7);
+        if (h < 0.3) continue;
+        ctxR.globalAlpha = (0.3 + 0.7 * hash(c + r * 57, tick * 3 + 1)) * near;
+        ctxR.drawImage(atlas, GI['--~=-.'[(h * 997 | 0) % 6]] * CW, 0, CW, CH, c * colW - shift, r * rowH - CH * 0.3, CW, CH);
+      }
+    }
+  }
+  // Light on the water: a dim night tint plus the sky mirrored and squashed, seen only through the ripples.
+  function drawWater(now) {
+    const tick = Math.floor(now / 170);
+    if (tick !== rippleTick) { rippleTick = tick; drawRipples(tick); }
+    const w = water.width, h = water.height;
+    ctxW.setTransform(1, 0, 0, 1, 0, 0);
+    ctxW.globalCompositeOperation = 'source-over'; ctxW.globalAlpha = 1;
+    ctxW.clearRect(0, 0, w, h);
+    ctxW.fillStyle = 'rgba(72, 92, 132, 0.5)'; ctxW.fillRect(0, 0, w, h);
+    ctxW.globalCompositeOperation = 'lighter';
+    ctxW.setTransform(1, 0, 0, -1, 0, h);                                  // flip: the horizon stays at the top edge
+    const a = haloA.height * horizon / scene.height, b = haloB.height * horizon / scene.height;
+    ctxW.globalAlpha = 1;
+    // sparse glyphs average out dim, so the mirrored light is stacked several times to read as a glow
+    for (let i = 0; i < 2; i++) ctxW.drawImage(haloA, 0, 0, haloA.width, a, 0, 0, w, h);
+    for (let i = 0; i < 6; i++) ctxW.drawImage(haloB, 0, 0, haloB.width, b, 0, 0, w, h);
+    ctxW.setTransform(1, 0, 0, 1, 0, 0);
+    ctxW.globalCompositeOperation = 'destination-in'; ctxW.globalAlpha = 1;
+    ctxW.drawImage(ripples, 0, 0);
+    out.globalAlpha = 1; out.drawImage(water, 0, horizon);
   }
 
   // ---------- the acts ----------
@@ -177,8 +240,8 @@
         for (let k = 1; k <= 13; k++) {
           const ak = age - k * 0.03; if (ak < 0.02) break;
           const [x, y] = starAt(s, ak);
-          if (Math.hypot(x - lx, y - ly) < 9) continue;
-          put(stroke(px - x, py - y), x, y, heatRow(heat - k * 0.03), fade * (1 - k / 14) * 0.85);
+          if (Math.hypot(x - lx, y - ly) < 9 / K) continue;
+          put(stroke(px - x, py - y), x, y, show.row !== null ? show.row : heatRow(heat - k * 0.03), fade * (1 - k / 14) * 0.85);
           lx = x; ly = y;
         }
         put(s.head, px, py, heatRow(1), fade * (0.75 + 0.25 * hash(i, Math.floor(age * 6))));
@@ -217,7 +280,7 @@
     return [b.dx * e, b.dy * e + sink(a)];
   }
   function drawWillow(show, age, t) {
-    const rise = clamp01((age - 1.5) / 1.1); if (rise <= 0) return;
+    const rise = clamp01((age - show.from) / 1.1); if (rise <= 0) return;
     const tick = Math.floor(t * 7), N = 20;
     show.willow.forEach((b, i) => {
       const fade = clamp01((b.life - age) / 1.6) * rise; if (fade <= 0) return;
@@ -225,7 +288,7 @@
       for (let k = 1; k <= N; k++) {
         const ak = age - k * 0.3; if (ak < 0.25) break;
         const [x, y] = branchAt(b, ak);
-        if (Math.hypot(x - lx, y - ly) < 8.5) continue;
+        if (Math.hypot(x - lx, y - ly) < 8.5 / K) continue;
         const steep = Math.abs(lx - x) < Math.abs(ly - y) * 0.45;
         const glyph = steep ? '|!:|.:'[(i + k) % 6] : stroke(lx - x, ly - y);
         put(glyph, x, y, heatRow(0.74 - k / N * 0.7), fade * (1 - k / (N + 3)) * (0.5 + 0.5 * hash(i * 31 + k, tick)));
@@ -239,7 +302,7 @@
     });
   }
   function drawShow(show, t) {
-    OX = show.x * DPR; OY = show.y * DPR;
+    OX = show.x * DPR; OY = show.y * DPR; K = show.scale;
     if (t < BREAK) return drawFuse(show, t);
     const age = t - BREAK;
     drawFlash(age); drawWillow(show, age, t); drawChrysanthemum(show, age); drawSatellites(show, age); drawCrackles(show, age);
@@ -247,17 +310,19 @@
 
   // ---------- running ----------
   function frame(now) {
+    const tick = Math.floor(now / 170);
+    if (!shows.length && WATER && tick === rippleTick) return requestAnimationFrame(frame);   // idle: redraw only when the ripples move
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
     ctx.clearRect(0, 0, scene.width, scene.height);
     ctx.globalCompositeOperation = 'lighter';
     let veil = 0;
     for (let i = shows.length - 1; i >= 0; i--) {
       const show = shows[i], t = show.hold !== undefined ? show.hold : (now - show.t0) / 1000;
-      if (t >= LENGTH) { shows.splice(i, 1); continue; }
+      if (t >= show.length) { shows.splice(i, 1); continue; }
       if (!show.burst && t >= BREAK) { show.burst = true; if (show.onBurst) show.onBurst(); }
       drawShow(show, t);
       // the backdrop darkens as the shell climbs and lifts as the willow fades
-      veil = Math.max(veil, show.dim * clamp01(t / 0.9) * clamp01((LENGTH - 1.5 - t) / 4));
+      veil = Math.max(veil, show.dim * clamp01(t / 0.9) * clamp01((show.length - 1.5 - t) / 4));
     }
     const w = canvas.width, h = canvas.height;
     ctxA.clearRect(0, 0, haloA.width, haloA.height); ctxA.drawImage(scene, 0, 0, haloA.width, haloA.height);
@@ -268,8 +333,9 @@
     out.globalCompositeOperation = 'lighter'; out.imageSmoothingQuality = 'high';
     out.globalAlpha = 0.6; out.drawImage(haloA, 0, 0, w, h);
     out.globalAlpha = 0.75; out.drawImage(haloB, 0, 0, w, h);
+    if (WATER) drawWater(now);
     dim.style.opacity = veil.toFixed(3);
-    if (shows.length) return requestAnimationFrame(frame);
+    if (shows.length || WATER) return requestAnimationFrame(frame);
     running = false; canvas.style.display = 'none'; dim.style.opacity = '0';
   }
 
@@ -279,16 +345,20 @@
     const o = options || {};
     mount();
     if (shows.length >= MAX_SHOWS) shows.shift();
-    const show = buildShow(seed++);
+    const show = buildShow(seed, KINDS[launched++ % KINDS.length]); seed++;
     show.x = o.x !== undefined ? o.x : window.innerWidth / 2;
     show.y = o.y !== undefined ? o.y : window.innerHeight * 0.36;
-    show.climb = (window.innerHeight - show.y) * DPR / S + 30;   // rocket starts just below the screen
+    // the rocket starts just below the screen, or from the waterline when there is water
+    show.climb = WATER ? Math.max(40, (horizon - show.y * DPR) / (S * show.scale)) : (window.innerHeight - show.y) * DPR / (S * show.scale) + 30;
     show.dim = o.dim !== undefined ? o.dim : 0.88;
     show.onBurst = o.onBurst; show.hold = o.hold; show.t0 = performance.now();
     shows.push(show);
     canvas.style.display = 'block';
     if (!running) { running = true; requestAnimationFrame(frame); }
   }
+
+  function start() { mount(); canvas.style.display = 'block'; if (!running) { running = true; requestAnimationFrame(frame); } }
+  if (WATER) { if (document.body) start(); else document.addEventListener('DOMContentLoaded', start); }
 
   window.Firework = { launch, BREAK, LENGTH };
 })();
