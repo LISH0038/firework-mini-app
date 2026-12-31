@@ -9,7 +9,7 @@
   const SPREAD = 335;           // chrysanthemum radius, in design units
   const DRAG = 2.0;             // how fast the stars slow down
   const SINK = 30;              // terminal fall speed of the willow
-  const MAX_SHOWS = 5;          // shells in the air at once
+  const MAX_SHOWS = 1000;       // effectively no cap on shells in the air at once
   const SIZE = window.FIREWORK_SIZE || 1;      // 1 fills a phone screen; the desktop overlay uses less
   const GLYPH = window.FIREWORK_GLYPH || 1;    // glyph size, kept legible when the burst is small
   const OUTLINE = !!window.FIREWORK_OUTLINE;   // dark edge so glyphs survive bright windows
