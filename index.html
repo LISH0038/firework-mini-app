@@ -23,7 +23,7 @@
   body {
     background: var(--bg); color: var(--text); font: 16px/1.5 var(--body);
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px;
-    padding: 24px 20px 26vh; box-sizing: border-box;   /* the bottom quarter is water */
+    padding: 24px 20px 34vh; box-sizing: border-box;   /* the bottom third is skyline and water */
     text-align: center; -webkit-tap-highlight-color: transparent; user-select: none;
   }
   .hello { color: var(--muted); margin: 0; }
@@ -62,8 +62,9 @@
   window.FIREWORK_SIZE = 0.7;     // burst size, 1 fills the screen width
   window.FIREWORK_GLYPH = 1.25;   // keeps the characters readable at that size
   window.FIREWORK_WATER = 0.22;   // bottom share of the screen that is water
+  window.FIREWORK_SKYLINE = true; // an ASCII Singapore skyline along the waterline
 </script>
-<script src="firework.js?v=6"></script>
+<script src="firework.js?v=7"></script>
 <script>
 'use strict';
 const tg = window.Telegram && window.Telegram.WebApp;
